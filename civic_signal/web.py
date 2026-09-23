@@ -53,7 +53,8 @@ def serve(host='127.0.0.1', port=8012, db=DEFAULT_DB):
             self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'")
             self.end_headers()
             try:
-                self.wfile.write(body)
+                if self.command != 'HEAD':
+                    self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
@@ -85,6 +86,8 @@ def serve(host='127.0.0.1', port=8012, db=DEFAULT_DB):
                 self._json({'error': str(exc)}, 400)
             except (RuntimeError, OSError):
                 self._json({'error': 'The data source is temporarily unavailable. Please try again shortly.'}, 503)
+
+        do_HEAD = do_GET
 
         def do_POST(self):
             if urlsplit(self.path).path != '/api/brief':

@@ -26,7 +26,7 @@ class NYC311Client:
     def __init__(self, timeout: int = 15) -> None:
         self.timeout = timeout
 
-    def _get(self, params: dict[str, str]) -> list[dict[str, str]]:
+    def _get(self, params: dict[str, str], *, allow_truncated: bool = False) -> list[dict[str, str]]:
         url = DATASET_URL + "?" + urlencode(params)
         headers = {"User-Agent": "CivicServiceInvestigator/0.1 (public data research)"}
         token = os.getenv("NYC_OPEN_DATA_APP_TOKEN")
@@ -39,7 +39,7 @@ class NYC311Client:
                     result = json.load(response)
                 if not isinstance(result, list):
                     raise ValueError("NYC 311 returned an unexpected response")
-                if len(result) >= int(params.get("$limit", "50000")):
+                if not allow_truncated and len(result) >= int(params.get("$limit", "50000")):
                     raise RuntimeError("The public query reached its row limit. Narrow the study before interpreting it.")
                 return result
             except HTTPError as exc:
@@ -94,7 +94,8 @@ class NYC311Client:
                 "$group": field,
                 "$order": "requests DESC",
                 "$limit": "6",
-            }
+            },
+            allow_truncated=True,
         )
         return [
             {"label": row["label"], "requests": int(row["requests"])}
