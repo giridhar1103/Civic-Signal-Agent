@@ -2,7 +2,7 @@
 
 A public data notebook for understanding changes in Manhattan residential noise reports. Explore unusual days, compare ZIP codes and problem details with earlier matching weekdays, and request a short research brief linked to the underlying evidence.
 
-The site is a standalone application at https://api.giriworks.com/civic-signal/. Its frontend, Python backend, data storage and deployment files live together here. It has no runtime frontend dependencies and does not share the portfolio application's process or ports.
+The site is available at https://giriworks.com/civic-signal-agent/. Its frontend, Python backend, data storage and deployment files live together here. The portfolio's Cloudflare Pages site forwards this path to the standalone backend, so the project stays under the main website address. It has no runtime frontend dependencies and does not share the portfolio application's process or ports.
 
 ## Run locally
 
@@ -87,10 +87,10 @@ systemctl status civic-signal-sync.timer
 journalctl -u civic-signal.service --since today
 ```
 
-The scheduled refresh runs at 10:15 UTC with up to five minutes of jitter. The existing HTTPS server routes only `/civic-signal/` to this application. The portfolio repository and other application services are unchanged.
+The scheduled refresh runs at 10:15 UTC with up to five minutes of jitter. The Python service listens privately on `127.0.0.1:8012`. The main website's Cloudflare Pages Function forwards `/civic-signal-agent/` requests to the existing `api.giriworks.com` backend. Its route implementation lives in the separate MyWebsiteHost repository. The API hostname is an internal upstream address; share the main site URL with visitors.
 
 Health check: `/api/health`. Read endpoints: `/api/overview`, `/api/current`, `/api/evidence?day=YYYY-MM-DD`. Briefs start with `POST /api/brief` and a JSON `day`; poll the returned ID at `/api/brief/{id}`.
 
 ## Repository history
 
-The project lives in [giridhar1103/Civic-Signal-Agent](https://github.com/giridhar1103/Civic-Signal-Agent). Its history preserves the original development commits and the repository initialization. No generated datasets, credentials, browser artifacts or model session logs belong in the repository.
+The project lives in [giridhar1103/Civic-Signal-Agent](https://github.com/giridhar1103/Civic-Signal-Agent). Its history preserves the original development commits and the repository initialization. The public site is served through [MyWebsiteHost](https://github.com/giridhar1103/MyWebsiteHost). No generated datasets, credentials, browser artifacts or model session logs belong in the repository.
