@@ -15,6 +15,7 @@ def check_current(
     saved: list[tuple[date, int]],
     client: NYC311Client,
     today: date | None = None,
+    include_report: bool = True,
 ) -> dict:
     today = today or datetime.now(ZoneInfo("America/New_York")).date()
     recent_start = today - timedelta(days=70)
@@ -40,7 +41,7 @@ def check_current(
     synced_through = date.fromisoformat(metadata["analyzed_through"])
     report = None
     report_error = None
-    if latest["flagged"]:
+    if latest["flagged"] and include_report:
         try:
             report = investigate(latest_complete, metadata, complete, client)
         except RuntimeError as exc:

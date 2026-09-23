@@ -23,7 +23,7 @@ def _quoted(value: str) -> str:
 
 
 class NYC311Client:
-    def __init__(self, timeout: int = 30) -> None:
+    def __init__(self, timeout: int = 15) -> None:
         self.timeout = timeout
 
     def _get(self, params: dict[str, str]) -> list[dict[str, str]]:
@@ -33,19 +33,21 @@ class NYC311Client:
         if token:
             headers["X-App-Token"] = token
         request = Request(url, headers=headers)
-        for attempt in range(3):
+        for attempt in range(2):
             try:
                 with urlopen(request, timeout=self.timeout) as response:
                     result = json.load(response)
                 if not isinstance(result, list):
                     raise ValueError("NYC 311 returned an unexpected response")
+                if len(result) >= int(params.get("$limit", "50000")):
+                    raise RuntimeError("The public query reached its row limit. Narrow the study before interpreting it.")
                 return result
             except HTTPError as exc:
-                if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
+                if exc.code not in (429, 500, 502, 503, 504) or attempt == 1:
                     detail = exc.read(300).decode("utf-8", errors="replace")
                     raise RuntimeError(f"NYC 311 API error {exc.code}: {detail}") from exc
             except (URLError, TimeoutError) as exc:
-                if attempt == 2:
+                if attempt == 1:
                     raise RuntimeError(f"Could not reach NYC 311: {exc}") from exc
             time.sleep(2**attempt)
         raise RuntimeError("NYC 311 API request failed")
@@ -127,3 +129,26 @@ class NYC311Client:
             item.update(baseline=round(baseline, 2), change=round(item["requests"] - baseline, 2))
             result.append(item)
         return sorted(result, key=lambda row: row["change"], reverse=True)
+
+    def hourly_comparison(self, day: date, borough: str, complaint: str, field: str, label: str) -> list[dict]:
+        """Inspect timing for one selected location or problem detail."""
+        if field not in BREAKDOWN_FIELDS:
+            raise ValueError('Unsupported timing field')
+        days = [day - timedelta(days=7 * week) for week in range(9)]
+        clauses = [f'(created_date >= {_quoted(d.isoformat())} AND created_date < {_quoted((d + timedelta(days=1)).isoformat())})' for d in days]
+        category = f'{field} IS NULL' if label == 'Not recorded' else f'{field} = {_quoted(label)}'
+        rows = self._get({
+            '$select': 'date_trunc_ymd(created_date) as day, date_extract_hh(created_date) as hour, count(*) as requests',
+            '$where': self._where(days[-1], day + timedelta(days=1), borough, complaint) + ' AND (' + ' OR '.join(clauses) + ') AND ' + category,
+            '$group': 'day, hour', '$limit': '1000',
+        })
+        result = [{'hour': hour, 'requests': 0, 'baseline': 0.0} for hour in range(24)]
+        for row in rows:
+            item = result[int(row['hour'])]
+            if row['day'][:10] == day.isoformat():
+                item['requests'] += int(row['requests'])
+            else:
+                item['baseline'] += int(row['requests']) / 8
+        for item in result:
+            item['change'] = round(item['requests'] - item['baseline'], 3)
+        return result

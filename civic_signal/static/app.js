@@ -123,7 +123,7 @@ async function writeBrief() {
     while(result.status==='running') {
       if(seq!==briefSequence)return;
       $('#brief-output').innerHTML=loading(result.stage+'. You can keep exploring the source tables.');
-      if(Date.now()-start>240000)throw new Error('The brief is taking longer than expected. Try again to check its progress.');
+      if(Date.now()-start>300000)throw new Error('The brief is taking longer than expected. Try again to check its progress.');
       await new Promise(resolve=>setTimeout(resolve,2200));
       result=await api(`brief/${id}`);
     }
@@ -135,7 +135,7 @@ async function writeBrief() {
 }
 function renderBrief(brief) {
   const refs=new Map(brief.evidence.map(f=>[f.id,f.data]));
-  $('#brief-output').innerHTML=`<div class="brief-copy"><p class="eyebrow">RESEARCH BRIEF · ${esc(brief.plan.dimension==='incident_zip'?'LOCATION COMPARISON':'PROBLEM DETAIL COMPARISON')}</p><h2>${esc(brief.title)}</h2><p>${esc(brief.summary)}</p>${brief.findings.map(f=>`<div class="brief-finding"><p>${esc(f.text)}</p>${f.evidence_ids.map(id=>`<details class="evidence-ref"><summary>Evidence: ${esc(refs.get(id)?.label||'Daily baseline')}</summary><pre>${esc(JSON.stringify(refs.get(id),null,2))}</pre></details>`).join('')}</div>`).join('')}<h3>A useful next check</h3><p>${esc(brief.next_check)}</p><p class="brief-footer">${esc(brief.limitation)}</p><p class="brief-footer">Generated ${stamp(brief.generated_at)}. Written with ChatGPT from the evidence above. Review the figures before relying on the interpretation.</p></div>`;
+  $('#brief-output').innerHTML=`<div class="brief-copy"><p class="eyebrow">RESEARCH BRIEF · ${esc(brief.plan.dimension==='incident_zip'?'LOCATION COMPARISON':'PROBLEM DETAIL COMPARISON')}</p><h2>${esc(brief.title)}</h2><p>${esc(brief.summary)}</p>${brief.findings.map(f=>`<div class="brief-finding"><p>${esc(f.text)}</p>${f.evidence_ids.map(id=>`<details class="evidence-ref"><summary>Evidence: ${esc(refs.get(id)?.label||'Daily baseline')}</summary><pre>${esc(JSON.stringify(refs.get(id),null,2))}</pre></details>`).join('')}</div>`).join('')}${brief.follow_up?.hours?`<details class="source-notes"><summary>Hourly follow-up: ${esc(brief.follow_up.label)}</summary><p>Request creation time in New York. Retrieved ${stamp(brief.follow_up.retrieved_at)}. This does not establish when an incident occurred.</p><div class="table-wrap"><table><thead><tr><th>Hour</th><th>Reports</th><th>Prior mean</th><th>Change</th></tr></thead><tbody>${brief.follow_up.hours.map(h=>`<tr><td>${String(h.hour).padStart(2,'0')}:00</td><td>${num(h.requests)}</td><td>${num(h.baseline,2)}</td><td>${signed(h.change,2)}</td></tr>`).join('')}</tbody></table></div></details>`:brief.follow_up?.error?`<p class="caption">${esc(brief.follow_up.error)}</p>`:''}<h3>A useful next check</h3><p>${esc(brief.next_check)}</p><p class="brief-footer">${esc(brief.limitation)}</p><p class="brief-footer">Generated ${stamp(brief.generated_at)}. Written with ChatGPT from the evidence above. Review the figures before relying on the interpretation.</p></div>`;
 }
 function download(name,content,type) {
   const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Your download is ready.');

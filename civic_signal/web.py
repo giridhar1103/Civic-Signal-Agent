@@ -22,10 +22,13 @@ def serve(host='127.0.0.1', port=8012, db=DEFAULT_DB):
     client = NYC311Client()
     cache = {}
     cache_lock = threading.Lock()
+    key_locks = {}
 
     def cached(key, compute, ttl=1800):
         # Serialize upstream cache misses to avoid duplicating expensive public queries.
         with cache_lock:
+            key_lock = key_locks.setdefault(key, threading.Lock())
+        with key_lock:
             item = cache.get(key)
             if item and time.monotonic() - item[0] < ttl:
                 return item[1]
@@ -66,7 +69,7 @@ def serve(host='127.0.0.1', port=8012, db=DEFAULT_DB):
                     return self._json(overview(*load_snapshot(db)))
                 if parsed.path == '/api/current':
                     metadata, counts = load_snapshot(db)
-                    return self._json(cached(('current', metadata['downloaded_at']), lambda: check_current(metadata, counts, client)))
+                    return self._json(cached(('current', metadata['downloaded_at']), lambda: check_current(metadata, counts, client, include_report=False)))
                 if parsed.path in ('/api/evidence', '/api/investigate'):
                     day = date.fromisoformat(parse_qs(parsed.query).get('day', [''])[0])
                     return self._json(report(day))

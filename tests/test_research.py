@@ -41,6 +41,16 @@ class ComparisonTests(unittest.TestCase):
                 evidence(first, {}, counts, NYC311Client())
         query.assert_not_called()
 
+    def test_hourly_followup_uses_all_matching_weekdays(self):
+        rows=[{'day':'2026-09-07T00:00:00','hour':'23','requests':'16'},
+              {'day':'2026-08-31T00:00:00','hour':'23','requests':'8'}]
+        client=NYC311Client()
+        with patch.object(client,'_get',return_value=rows) as fetch:
+            result=client.hourly_comparison(date(2026,9,7),'MANHATTAN','Noise - Residential','descriptor',"Neighbor's Noise")
+        self.assertEqual(len(result),24)
+        self.assertEqual(result[23],{'hour':23,'requests':16,'baseline':1.0,'change':15.0})
+        self.assertIn("Neighbor''s Noise",fetch.call_args.args[0]['$where'])
+
     def test_future_data_cannot_change_past_screen(self):
         from civic_signal.analysis import analyze
         first=date(2026,1,1)
