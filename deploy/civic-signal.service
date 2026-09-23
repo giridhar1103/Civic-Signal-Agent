@@ -1,0 +1,22 @@
+[Unit]
+Description=Civic Signal public data notebook
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/civic-service-investigator
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/opt/node22/bin
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m civic_signal serve --host 127.0.0.1 --port 8012
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+MemoryMax=900M
+TasksMax=100
+UMask=0077
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

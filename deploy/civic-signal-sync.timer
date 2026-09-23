@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Civic Signal snapshot refresh
+
+[Timer]
+OnCalendar=*-*-* 10:15:00 UTC
+RandomizedDelaySec=300
+Persistent=true
+Unit=civic-signal-sync.service
+
+[Install]
+WantedBy=timers.target

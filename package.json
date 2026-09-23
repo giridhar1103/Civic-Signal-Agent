@@ -1,0 +1,13 @@
+{
+  "name": "civic-signal-checks",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "test:browser": "node tests/browser.cjs",
+    "format:check": "prettier --check civic_signal/static/app.js civic_signal/static/style.css civic_signal/static/index.html tests/browser.cjs package.json"
+  },
+  "devDependencies": {
+    "playwright": "1.61.0",
+    "prettier": "3.6.2"
+  }
+}
