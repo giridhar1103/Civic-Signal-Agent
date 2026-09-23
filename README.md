@@ -1,4 +1,4 @@
-# Civic Signal
+# Civic Signal Agent
 
 A public data notebook for understanding changes in Manhattan residential noise reports. Explore unusual days, compare ZIP codes and problem details with earlier matching weekdays, and request a short research brief linked to the underlying evidence.
 
@@ -9,6 +9,8 @@ The site is a standalone application at https://api.giriworks.com/civic-signal/.
 Requires Python 3.11 or newer. The charts and evidence explorer need no Python packages or model credentials.
 
 ```bash
+git clone https://github.com/giridhar1103/Civic-Signal-Agent.git
+cd Civic-Signal-Agent
 python3 -m civic_signal sync
 python3 -m civic_signal serve --port 8012
 ```
@@ -91,4 +93,4 @@ Health check: `/api/health`. Read endpoints: `/api/overview`, `/api/current`, `/
 
 ## Repository history
 
-Changes are committed as completed development steps with their actual timestamps. The dedicated remote can be added and the existing history pushed when its URL is available. No generated datasets, credentials, browser artifacts or model session logs belong in the repository.
+The project lives in [giridhar1103/Civic-Signal-Agent](https://github.com/giridhar1103/Civic-Signal-Agent). Its history preserves the original development commits and the repository initialization. No generated datasets, credentials, browser artifacts or model session logs belong in the repository.
