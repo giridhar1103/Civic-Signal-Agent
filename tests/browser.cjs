@@ -27,6 +27,7 @@ const { chromium } = require("playwright");
       (await download).suggestedFilename(),
       "civic-signal-daily.csv",
     );
+    await page.locator("#window").selectOption("90");
     await page.locator(".signal-card").first().click();
     await page.locator("#write-brief").waitFor({ timeout: 90000 });
     assert.equal(await page.locator(".evidence-grid table").count(), 2);
