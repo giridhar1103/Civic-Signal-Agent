@@ -190,6 +190,10 @@ nav a.active {
   font-size: 10px;
   margin-top: 11px;
 }
+.sidebar-bottom a:hover,
+footer a:hover {
+  text-decoration: underline;
+}
 .dot {
   width: 6px;
   height: 6px;
@@ -691,6 +695,9 @@ footer {
   border-top: 1px solid var(--line);
   font-size: 10px;
   color: #7c877c;
+}
+footer a {
+  color: var(--teal);
 }
 .footer-dot {
   margin: 0 7px;
