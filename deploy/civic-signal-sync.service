@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=root
-WorkingDirectory=/root/civic-service-investigator
+User=civic
+WorkingDirectory=/opt/civic-signal
 ExecStart=/usr/bin/python3 -m civic_signal sync
 TimeoutStartSec=180
 UMask=0077
