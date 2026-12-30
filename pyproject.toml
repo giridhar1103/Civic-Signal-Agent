@@ -3,6 +3,7 @@ name = "civic-service-investigator"
 version = "0.1.0"
 description = "Investigate unusual patterns in NYC 311 requests"
 requires-python = ">=3.11"
+dependencies = ["langchain-openai>=1.8,<2", "langgraph>=1,<2"]
 
 [project.scripts]
 civic-signal = "civic_signal.cli:main"

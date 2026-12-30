@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Install the app
+        run: pip install -e .
       - name: Test data comparisons and research helpers
         run: python -m unittest discover -s tests -v
       - name: Check browser code syntax
