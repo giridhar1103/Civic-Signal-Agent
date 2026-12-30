@@ -9,7 +9,9 @@ User=civic
 WorkingDirectory=/opt/civic-signal
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/usr/bin/python3 -m civic_signal serve --host 127.0.0.1 --port 8012
+# OPENAI_API_KEY for briefs. The rest of the app runs without it.
+EnvironmentFile=-/etc/civic-signal.env
+ExecStart=/opt/civic-signal/.venv/bin/python -m civic_signal serve --host 127.0.0.1 --port 8012
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=15

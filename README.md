@@ -65,19 +65,21 @@ These figures were retrieved on December 29, 2026. The city can still revise the
 
 **Explaining the change.** ZIP codes and problem details use the mean of those eight weekdays, so their changes add up. Rows with no value stay in the table as `Not recorded`.
 
-**Writing a brief.** A model picks which breakdown deserves a closer look, the server pulls hourly timing for its top category, and a second call writes up to three findings. Each one has to cite evidence IDs from the supplied records, or the brief is rejected. The model never calculates the figures. Finished briefs are cached, only one is written at a time, and starts are capped at 12 an hour.
+**Writing a brief.** This part is a small [LangGraph](https://github.com/langchain-ai/langgraph) graph with four steps: choose, check timing, write, check. A model picks which breakdown deserves a closer look, the server pulls hourly timing for its top category, and a second call writes up to three findings. Each one has to cite evidence IDs from the supplied records, or the brief is rejected. The model never calculates the figures. Finished briefs are cached, only one is written at a time, and starts are capped at 12 an hour.
 
 **Keeping dates honest.** The city publishes this data daily, so it is not live. The newest day may still be filling in and is held back. The app shows the source date and retrieval time next to the results.
 
 ## Run it locally
 
-You need Python 3.11 or newer. The app has no Python dependencies and no build step.
+You need Python 3.11 or newer. There is no build step.
 
 ```bash
 git clone https://github.com/giridhar1103/Civic-Signal-Agent.git
 cd Civic-Signal-Agent
-python3 -m civic_signal sync
-python3 -m civic_signal serve
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/python -m civic_signal sync
+.venv/bin/python -m civic_signal serve
 ```
 
 Open http://127.0.0.1:8012. `sync` downloads 210 days of daily counts into a local SQLite file.
@@ -88,6 +90,7 @@ The charts, evidence tables and exports work without a model. To write briefs, s
 | --- | --- |
 | `OPENAI_API_KEY` | Lets the app write briefs. |
 | `CIVIC_MODEL` | Model used for briefs. The default is `gpt-6-sol`. |
+| `OPENAI_BASE_URL` | Optional. Another endpoint that accepts OpenAI API requests. |
 | `NYC_OPEN_DATA_APP_TOKEN` | Optional app token for the city's API. |
 
 <details>
@@ -110,10 +113,10 @@ The charts, evidence tables and exports work without a model. To write briefs, s
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-The unit tests cover the baseline and its thresholds, missing dates, revised source data, query escaping and the hourly comparison. One checks that later data cannot change an earlier day's result.
+The unit tests cover the baseline and its thresholds, missing dates, revised source data, query escaping and the hourly comparison. One checks that later data cannot change an earlier day's result. The brief is tested from request to finished file against a stand-in model server, so no API key is needed.
 
 Browser checks run against a local server that has been synced:
 
@@ -134,7 +137,7 @@ CIVIC_URL=http://127.0.0.1:8012/ npm run test:browser
 
 ## Built with
 
-Python standard library, SQLite, plain JavaScript and CSS, the Socrata API behind NYC Open Data, a language model for briefs, and Playwright for browser checks.
+Python, SQLite, plain JavaScript and CSS, the Socrata API behind NYC Open Data, LangGraph and LangChain with the OpenAI API for briefs, and Playwright for browser checks.
 
 ## Links
 
