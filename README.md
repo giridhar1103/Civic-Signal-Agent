@@ -82,11 +82,12 @@ python3 -m civic_signal serve
 
 Open http://127.0.0.1:8012. `sync` downloads 210 days of daily counts into a local SQLite file.
 
-The charts, evidence tables and exports work without a model. To write briefs, install the [Codex CLI](https://github.com/openai/codex), sign in with `codex login`, and set `CIVIC_MODEL` to a model your account offers.
+The charts, evidence tables and exports work without a model. To write briefs, set `OPENAI_API_KEY` before starting the server.
 
 | Variable | Purpose |
 | --- | --- |
-| `CIVIC_MODEL` | Model used for briefs. The code falls back to `gpt-5.6-sol`. |
+| `OPENAI_API_KEY` | Lets the app write briefs. |
+| `CIVIC_MODEL` | Model used for briefs. The default is `gpt-6-sol`. |
 | `NYC_OPEN_DATA_APP_TOKEN` | Optional app token for the city's API. |
 
 <details>
@@ -133,7 +134,7 @@ CIVIC_URL=http://127.0.0.1:8012/ npm run test:browser
 
 ## Built with
 
-Python standard library, SQLite, plain JavaScript and CSS, the Socrata API behind NYC Open Data, the Codex CLI for briefs, and Playwright for browser checks.
+Python standard library, SQLite, plain JavaScript and CSS, the Socrata API behind NYC Open Data, a language model for briefs, and Playwright for browser checks.
 
 ## Links
 
