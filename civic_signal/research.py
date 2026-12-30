@@ -1,17 +1,14 @@
-"""Bounded research using public aggregate evidence and a headless model."""
+"""Bounded research using public aggregate evidence and a language model."""
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
-import signal
-import subprocess
-import tempfile
 import threading
 import time
 from datetime import date, datetime, timezone
 
+from . import model
 from .analysis import analyze
 from .source import DATASET_PAGE, NYC311Client
 
@@ -42,30 +39,6 @@ def evidence(day, metadata, counts, client):
     }
 
 
-def _model(prompt, schema):
-    with tempfile.TemporaryDirectory(prefix='civic-research-') as folder:
-        root = Path(folder)
-        (root / 'schema.json').write_text(json.dumps(schema))
-        cmd = ['codex', 'exec', '--ignore-user-config', '--ephemeral',
-               '--model', os.getenv('CIVIC_MODEL', 'gpt-5.6-sol'),
-               '-c', 'model_reasoning_effort="low"',
-               '-c', 'features.shell_tool=false', '-c', 'features.apply_patch_freeform=false',
-               '--sandbox', 'read-only', '--skip-git-repo-check',
-               '--output-schema', str(root / 'schema.json'),
-               '-o', str(root / 'result.json'), '--color', 'never', '-']
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                text=True, cwd=folder, start_new_session=True)
-        try:
-            out, err = proc.communicate(prompt, timeout=100)
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.communicate()
-            raise RuntimeError('The research took too long. The underlying evidence is still available.')
-        if proc.returncode or not (root / 'result.json').exists():
-            raise RuntimeError('The writing service is unavailable. You can still explore all source evidence.')
-        return json.loads((root / 'result.json').read_text())
-
-
 def _schema(properties):
     return {'type': 'object', 'properties': properties, 'required': list(properties), 'additionalProperties': False}
 
@@ -73,7 +46,7 @@ def _schema(properties):
 def _run(key, payload):
     try:
         JOBS[key] = {'status': 'running', 'stage': 'Choosing a line of inquiry'}
-        plan = _model(
+        plan = model.ask(
             'You are a careful civic data researcher. Do not use tools or read files. '
             'Choose which dimension deserves a closer comparison for this day. '
             'Use only the supplied metrics and do not speculate about causes. No em or en dashes.\n' + json.dumps({'metrics': payload['metrics'], 'leading_changes': {field: dimension['rows'][:3] for field, dimension in payload['dimensions'].items()}}),
@@ -100,7 +73,7 @@ def _run(key, payload):
                 'text': {'type': 'string'}, 'evidence_ids': {'type': 'array', 'items': {'type': 'string', 'enum': [f['id'] for f in facts]}, 'minItems': 1}})},
             'next_check': {'type': 'string'}, 'limitation': {'type': 'string'},
         })
-        result = _model(
+        result = model.ask(
             'Write a concise, useful research brief for a neighborhood analyst. Do not use tools or read files. '
             'Use only the supplied evidence. Every finding must reference its evidence IDs. '
             'Explain whether growth is concentrated or spread across categories. Distinguish median overall baseline '
@@ -114,7 +87,7 @@ def _run(key, payload):
         if not result.get('findings') or any(not f.get('evidence_ids') or not set(f['evidence_ids']) <= valid for f in result['findings']):
             raise ValueError('The brief could not be linked to its evidence.')
         result.update(plan=plan, follow_up=timing, evidence=facts, generated_at=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                      model=os.getenv('CIVIC_MODEL', 'gpt-5.6-sol'))
+                      model=model.name())
         # Normalize typography in generated writing as well as the interface.
         result = json.loads(json.dumps(result, ensure_ascii=False).replace('\u2013', '-').replace('\u2014', ', '))
         finished = {'status': 'complete', 'brief': result}
