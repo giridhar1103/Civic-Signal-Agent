@@ -1,73 +1,120 @@
-# Civic Signal Agent
+<p align="center">
+  <img src="docs/images/hero.png" alt="Civic Signal: 90 days of Manhattan residential noise reports, with October 31 standing out at 624 reports against a baseline of 346" width="100%">
+</p>
 
-A public data notebook for understanding changes in Manhattan residential noise reports. Explore unusual days, compare ZIP codes and problem details with earlier matching weekdays, and request a short research brief linked to the underlying evidence.
+# Civic Signal
 
-The site is available at https://giriworks.com/civic-signal-agent/. Its frontend, Python backend, data storage and deployment files live together here. The portfolio's Cloudflare Pages site forwards this path to the standalone backend, so the project stays under the main website address. It has no runtime frontend dependencies and does not share the portfolio application's process or ports.
+[![Project checks](https://github.com/giridhar1103/Civic-Signal-Agent/actions/workflows/checks.yml/badge.svg)](https://github.com/giridhar1103/Civic-Signal-Agent/actions/workflows/checks.yml)
 
-## Run locally
+Civic Signal reads New York City's 311 data and looks for days when Manhattan residents reported far more noise than usual. Pick one of those days and it shows which ZIP codes and which kinds of noise account for the change. It can also write a short research brief in which every finding links back to the numbers behind it.
 
-Requires Python 3.11 or newer. The charts and evidence explorer need no Python packages or model credentials.
+**[Open the live app](https://giriworks.com/civic-signal-agent/)**
+
+![Opening October 31 from the overview, then checking a finding in its brief against the source row](docs/images/demo.gif)
+
+## One day, start to finish
+
+Between September 29 and December 27, 2026, Manhattan logged 18,250 residential noise reports. Seven days passed the screen for an unusual rise. The busiest was Saturday, October 31.
+
+| | October 31 | Eight earlier Saturdays |
+| --- | ---: | ---: |
+| All residential noise | **624** | 346 (median) |
+| Loud Music/Party | **514** | 233.4 (mean) |
+| Banging/Pounding | 68 | 69.1 (mean) |
+| ZIP code 10003 | **64** | 14.8 (mean) |
+
+So the rise was music and parties, while banging stayed where it normally is. The hourly query then shows when those reports came in.
+
+![Loud Music/Party reports by hour on October 31, peaking at 118 at 11 pm against a mean of 39](docs/images/oct-31-hourly.png)
+
+It was Halloween, which is the obvious guess. The app does not make that claim, because it has no event or weather data to test it with.
+
+These figures were retrieved on December 29, 2026. The city can still revise them.
+
+## A look around
+
+**Overview.** Daily counts against the same-weekday baseline. Flagged days are marked in orange, and any point opens that day.
+
+![Overview page with summary figures and the 90-day chart](docs/images/overview.png)
+
+**Investigate a day.** Every ZIP code and problem detail compared with its own history, including the ones that fell.
+
+![Evidence page for October 31, 2026 with ZIP code and problem detail tables](docs/images/evidence.png)
+
+**Research brief.** Each finding carries the records it cites. This one came from a local run on December 29, 2026.
+
+![Research brief for October 31 with two evidence records expanded](docs/images/brief.png)
+
+<details>
+<summary><b>On a phone</b></summary>
+<br>
+
+![Three phone views: overview, chart and evidence table](docs/images/mobile.png)
+
+</details>
+
+## How it works
+
+![Architecture: a daily sync into SQLite, then evidence, an hourly follow-up and a checked brief for each day](docs/images/architecture.png)
+
+**Finding unusual days.** Each day is compared with the median of the previous eight matching weekdays, so Saturdays are only judged against Saturdays. It is flagged when all three of these hold:
+
+- at least 25% above the baseline
+- at least 10 more reports than the baseline
+- at least 3 robust scale units above it, where the unit is the largest of 1, 1.4826 × the median absolute deviation, and the square root of the baseline
+
+**Explaining the change.** ZIP codes and problem details use the mean of those eight weekdays, so their changes add up. Rows with no value stay in the table as `Not recorded`.
+
+**Writing a brief.** A model picks which breakdown deserves a closer look, the server pulls hourly timing for its top category, and a second call writes up to three findings. Each one has to cite evidence IDs from the supplied records, or the brief is rejected. The model never calculates the figures. Finished briefs are cached, only one is written at a time, and starts are capped at 12 an hour.
+
+**Keeping dates honest.** The city publishes this data daily, so it is not live. The newest day may still be filling in and is held back. The app shows the source date and retrieval time next to the results.
+
+## Run it locally
+
+You need Python 3.11 or newer. The app has no Python dependencies and no build step.
 
 ```bash
 git clone https://github.com/giridhar1103/Civic-Signal-Agent.git
 cd Civic-Signal-Agent
 python3 -m civic_signal sync
-python3 -m civic_signal serve --port 8012
+python3 -m civic_signal serve
 ```
 
-Open http://127.0.0.1:8012/. The default study is residential noise in Manhattan. The interface is designed for this study. The CLI also accepts borough and complaint arguments for separate data experiments; those are not additional selectable studies in this interface.
+Open http://127.0.0.1:8012. `sync` downloads 210 days of daily counts into a local SQLite file.
 
-The sync downloads 210 calendar days of aggregated counts. The latest source date and today are excluded from analysis. Historical charts show the most recent 90 eligible days, with a 30-day view available. The database and generated briefs are ignored by Git.
+The charts, evidence tables and exports work without a model. To write briefs, install the [Codex CLI](https://github.com/openai/codex), sign in with `codex login`, and set `CIVIC_MODEL` to a model your account offers.
 
-## What you can do
+| Variable | Purpose |
+| --- | --- |
+| `CIVIC_MODEL` | Model used for briefs. The code falls back to `gpt-5.6-sol`. |
+| `NYC_OPEN_DATA_APP_TOKEN` | Optional app token for the city's API. |
 
-- Inspect daily counts alongside a same-weekday baseline.
-- Sort unusual days by departure from baseline or by date.
-- Compare every reported ZIP code and problem detail with its historical mean, including decreases and missing labels.
-- Read a generated brief with expandable evidence references and a concrete follow-up question.
-- Inspect source dates, snapshot time, retrieval time and publication lag.
-- Download daily CSV data or the full evidence bundle as JSON.
+<details>
+<summary><b>API and deployment</b></summary>
+<br>
 
-## How the comparisons work
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/overview` | 90 days of counts, baselines and flags |
+| `GET /api/current` | Latest eligible day, checked against the source |
+| `GET /api/evidence?day=YYYY-MM-DD` | ZIP code and problem detail comparisons |
+| `POST /api/brief` with `{"day": "YYYY-MM-DD"}` | Starts a brief and returns its ID |
+| `GET /api/brief/{id}` | Progress or the finished brief |
+| `GET /api/health` | Service status |
 
-The overall baseline is the median of the previous eight matching weekdays. A day is flagged when its count exceeds the baseline by at least 25%, at least 10 reports, and at least three robust scale units. The scale is the maximum of 1, 1.4826 times median absolute deviation, or the square root of the baseline.
+[`deploy/`](deploy) has example systemd units for the web service and the daily sync, plus an nginx location block. Change the paths and the service account to match your host.
 
-This is a screening heuristic, not a calibrated probability, causal model or validated forecast. Comparison dates precede the selected date. Missing days inside the daily series are filled with zero; an upstream outage can violate that assumption.
+</details>
 
-Category baselines are the **mean** across those eight weekdays so that category changes can be added. They are deliberately distinct from the overall median screen. Rows with no ZIP code or problem detail are kept as `Not recorded`. A category with no records on a comparison day contributes zero for that day.
-
-311 requests measure reporting, not every incident or unique incidents. Reporting access, duplicate reports, category definitions and publication delays affect the numbers. The app does not infer neighborhood safety, service quality, response time or causes. Weather, events and holidays are not tested.
-
-## Research briefs
-
-The backend uses the locally authenticated Codex CLI in headless mode:
-
-1. A model chooses a line of inquiry from the selected day's metrics.
-2. The server queries the hourly timing of reports for the leading category in that chosen dimension.
-3. It receives deterministic comparisons, the hourly follow-up and explicit evidence IDs.
-4. It writes a brief using a strict output schema.
-5. The server validates evidence references and caches the result by study evidence.
-
-The default model matches the existing server setup, `gpt-5.6-sol`. Override it with `CIVIC_MODEL`. Authenticate the CLI in the service account before requesting briefs. Credentials stay on the server and must never be committed. See the [official non-interactive documentation](https://learn.chatgpt.com/docs/non-interactive-mode).
-
-Model calls use a read-only sandbox, disabled shell and patch tools, an isolated temporary working directory, no user configuration, and no free-form public prompt. Each model call has a 100-second deadline and the process group is killed on timeout. Only one new brief runs at a time, with a global limit of 12 starts per hour. Existing briefs can be read without another model call. Generated prose may still contain mistakes; reference validation is not a factual guarantee.
-
-## Freshness and reliability
-
-The [NYC 311 dataset](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9) is published daily. This is not a real-time stream. The newest date with matching reports is withheld conservatively, but older records can still change.
-
-The current check reads a recent 70-day window and replaces revised counts, including dates that no longer appear. It is cached for 30 minutes. Category evidence is cached for six hours. Historical snapshots refresh through the supplied daily systemd timer. The server reads the database on each historical request, so a sync does not require a restart. Database replacement is transactional.
-
-The source client retries transient failures and rejects responses that reach the query row limit. Errors leave the saved study available. No fabricated fallback data is used. `NYC_OPEN_DATA_APP_TOKEN` is optional for public source requests.
-
-## Verification
+## Tests
 
 ```bash
 python3 -m unittest discover -s tests -v
-node --check civic_signal/static/app.js
 ```
 
-Browser checks use Playwright:
+The unit tests cover the baseline and its thresholds, missing dates, revised source data, query escaping and the hourly comparison. One checks that later data cannot change an earlier day's result.
+
+Browser checks run against a local server that has been synced:
 
 ```bash
 npm ci
@@ -75,22 +122,23 @@ npx playwright install chromium
 CIVIC_URL=http://127.0.0.1:8012/ npm run test:browser
 ```
 
-The browser test checks navigation, mobile overflow, data tables, exports and the evidence view. It does not start a paid model run. A real headless brief was also verified during deployment. Local screenshots and test output are stored under `artifacts/` and excluded from Git.
+## Limits
 
-## Deployment
+- A 311 request is a report. Several can describe the same party, and plenty of noise is never reported.
+- The screen is a rule of thumb. It gives no probability and makes no forecast.
+- Weather, holidays and events are not tested, so the app can show where a rise came from but not why it happened.
+- A missing date counts as zero reports, which would be wrong during an outage at the source.
+- The reference check confirms that cited records exist. The wording is generated and can still misread them.
+- The interface covers one study: residential noise in Manhattan. `sync` accepts `--borough` and `--complaint` for other experiments.
 
-The server uses localhost port **8012**, separately from existing applications. The `deploy/` directory contains the systemd web service, daily sync service and timer, and a narrowly scoped nginx location. Adapt absolute paths and service account for another host. This host uses its existing authenticated service account for the headless integration.
+## Built with
 
-```bash
-systemctl status civic-signal.service
-systemctl status civic-signal-sync.timer
-journalctl -u civic-signal.service --since today
-```
+Python standard library, SQLite, plain JavaScript and CSS, the Socrata API behind NYC Open Data, the Codex CLI for briefs, and Playwright for browser checks.
 
-The scheduled refresh runs at 10:15 UTC with up to five minutes of jitter. The Python service listens privately on `127.0.0.1:8012`. The main website's Cloudflare Pages Function forwards `/civic-signal-agent/` requests to the existing `api.giriworks.com` backend. Its route implementation lives in the separate MyWebsiteHost repository. The API hostname is an internal upstream address; share the main site URL with visitors.
+## Links
 
-Health check: `/api/health`. Read endpoints: `/api/overview`, `/api/current`, `/api/evidence?day=YYYY-MM-DD`. Briefs start with `POST /api/brief` and a JSON `day`; poll the returned ID at `/api/brief/{id}`.
+- [Live app](https://giriworks.com/civic-signal-agent/)
+- [Project write-up](https://giriworks.com/project/10)
+- [NYC 311 Service Requests from 2020 to Present](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9), the source dataset
 
-## Repository history
-
-The project lives in [giridhar1103/Civic-Signal-Agent](https://github.com/giridhar1103/Civic-Signal-Agent). Its history preserves the original development commits and the repository initialization. The public site is served through [MyWebsiteHost](https://github.com/giridhar1103/MyWebsiteHost). No generated datasets, credentials, browser artifacts or model session logs belong in the repository.
+Built by [Giridhar Achuthananda](https://github.com/giridhar1103).
